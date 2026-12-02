@@ -57,7 +57,13 @@
   var flipAnim = null, fadeAnims = [];
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var mobilePortrait = window.matchMedia('(max-width:600px) and (orientation:portrait)');
-  var MOBILE_GESTURE_GAIN = 2;
+  /* Sotto i 600 px (layout mobile, orientazione compresa) lo swipe è più
+     sensibile: il gesto conta di più, così non serve uno swipe lungo per
+     passare alla card successiva. Desktop e tablet restano invariati. */
+  var mobileSwipe = window.matchMedia('(max-width:600px)');
+  var MOBILE_GESTURE_GAIN = 3;
+  var TOUCH_AXIS_PX = 10;
+  var MOBILE_TOUCH_AXIS_PX = 6;
 
   /* ---------- tema: auto / chiaro / scuro ---------- */
   var root = document.documentElement;
@@ -245,9 +251,9 @@
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 
   /* Su telefono il passo tra card è quasi largo quanto lo schermo: il gesto
-     vale il doppio, così bastano swipe corti per passare da una all'altra. */
+     vale più del doppio, così bastano swipe corti per passare da una all'altra. */
   function gestureDelta(dx) {
-    return dx * (mobilePortrait.matches ? MOBILE_GESTURE_GAIN : 1);
+    return dx * (mobileSwipe.matches ? MOBILE_GESTURE_GAIN : 1);
   }
 
   /* ---------- galleria ---------- */
@@ -399,12 +405,13 @@
   }
 
   /* L'anno scorre tutti gli anni intermedi in su o in giù, con il tempo che
-     si accorcia in modo esponenziale. Il cambio di cifra non è più uno scatto:
-     vecchia e nuova cifra si incrociano con un fade direzionale. */
+     si accorcia in modo esponenziale. Ogni cambio di cifra ha un battito da
+     calendario: la vecchia esce, un istante vuoto, la nuova entra. */
   var ROLL_START_MS = 120;
   var ROLL_ACCEL = 0.86;
   var ROLL_MIN_MS = 30;
-  var ROLL_FADE_MS = 45;
+  var ROLL_FADE_MS = 48;
+  var ROLL_BLANK_MS = 16;
   var yearRoll = 0;
   var yearTimer = 0;
 
@@ -476,19 +483,23 @@
       }
       var coming = dir > 0 ? '0.35em' : '-0.35em';
       var leaving = dir > 0 ? '-0.35em' : '0.35em';
-      var timing = { duration: fade, easing: EASE };
-      d.faceAnim = d.face.animate([
-        { opacity: 0, transform: 'translateY(' + coming + ')' },
-        { opacity: 1, transform: 'translateY(0)' }
-      ], timing);
+      var half = Math.round((fade - ROLL_BLANK_MS) / 2);
+      var timing = { duration: half, easing: EASE, fill: 'both' };
       (function (digit, oldFace) {
         digit.ghostAnim = oldFace.animate([
           { opacity: 1, transform: 'translateY(0)' },
           { opacity: 0, transform: 'translateY(' + leaving + ')' }
         ], timing);
-        digit.ghostAnim.onfinish = function () {
+        digit.faceAnim = digit.face.animate([
+          { opacity: 0, transform: 'translateY(' + coming + ')' },
+          { opacity: 1, transform: 'translateY(0)' }
+        ], { duration: half, delay: half + ROLL_BLANK_MS, easing: EASE, fill: 'both' });
+        digit.faceAnim.onfinish = function () {
           if (digit.ghost !== oldFace) return;
+          digit.ghostAnim.cancel();
           digit.ghostAnim = null;
+          digit.faceAnim.cancel();
+          digit.faceAnim = null;
           digit.ghost = null;
           if (oldFace.parentNode) oldFace.parentNode.removeChild(oldFace);
         };
@@ -876,7 +887,8 @@
     if (activePanel || e.touches.length !== 1 || touchX === null) return;
     var dx = e.touches[0].clientX - touchX;
     var dy = e.touches[0].clientY - touchY;
-    if (!touchAxis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+    var axisPx = mobileSwipe.matches ? MOBILE_TOUCH_AXIS_PX : TOUCH_AXIS_PX;
+    if (!touchAxis && (Math.abs(dx) > axisPx || Math.abs(dy) > axisPx)) {
       touchAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
     }
     if (touchAxis === 'x') {
