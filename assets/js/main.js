@@ -63,6 +63,9 @@
   var mobileSwipe = window.matchMedia('(max-width:600px)');
   var TOUCH_AXIS_PX = 10;
   var MOBILE_TOUCH_AXIS_PX = 6;
+  /* Su mobile lo swipe parte solo da una regione centrale, non dai bordi:
+     72% di larghezza/altezza con inset simmetrico. */
+  var MOBILE_SWIPE_REGION = 0.72;
 
   /* ---------- tema: auto / chiaro / scuro ---------- */
   var root = document.documentElement;
@@ -252,6 +255,18 @@
   /* La distanza del gesto non è amplificata: 1x su tutte le viewport. */
   function gestureDelta(dx) {
     return dx;
+  }
+
+  /* Su mobile lo swipe è "armato" solo se parte dentro la regione centrale. */
+  function isMobileSwipeStart(touch) {
+    if (!mobileSwipe.matches) return true;
+    var rect = viewport.getBoundingClientRect();
+    var insetX = rect.width * (1 - MOBILE_SWIPE_REGION) / 2;
+    var insetY = rect.height * (1 - MOBILE_SWIPE_REGION) / 2;
+    return touch.clientX >= rect.left + insetX &&
+      touch.clientX <= rect.right - insetX &&
+      touch.clientY >= rect.top + insetY &&
+      touch.clientY <= rect.bottom - insetY;
   }
 
   /* ---------- galleria ---------- */
@@ -625,7 +640,7 @@
   }
 
   function setTrackPx(px) {
-    track.style.transform = 'translate3d(' + Math.round(px) + 'px,0,0)';
+    track.style.transform = 'translate3d(' + px + 'px,0,0)';
   }
 
   function clampTrackPx(px) {
@@ -858,8 +873,8 @@
   viewport.addEventListener('wheel', wheel, { passive: false });
 
   viewport.addEventListener('touchstart', function (e) {
-    startGesture();
     if (e.touches.length === 2) {
+      startGesture();
       pinchDist = distance(e.touches);
       touchX = touchY = null;
       touchAxis = null;
@@ -868,6 +883,12 @@
     pinchDist = null;
     touchAxis = null;
     if (e.touches.length !== 1) return;
+    if (!isMobileSwipeStart(e.touches[0])) {
+      touchX = touchY = null;
+      touchAxis = null;
+      return;
+    }
+    startGesture();
     touchX = e.touches[0].clientX;
     touchY = e.touches[0].clientY;
     touchStartOffset = dragPx;
