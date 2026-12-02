@@ -57,11 +57,10 @@
   var flipAnim = null, fadeAnims = [];
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var mobilePortrait = window.matchMedia('(max-width:600px) and (orientation:portrait)');
-  /* Sotto i 600 px (layout mobile, orientazione compresa) lo swipe è più
-     sensibile: il gesto conta di più, così non serve uno swipe lungo per
-     passare alla card successiva. Desktop e tablet restano invariati. */
+  /* Sotto i 600 px (layout mobile, orientazione compresa) resta più
+     reattivo solo l'asse dello swipe: soglia di lock più bassa, nessun
+     guadagno sulla distanza (1x). Desktop e tablet restano invariati. */
   var mobileSwipe = window.matchMedia('(max-width:600px)');
-  var MOBILE_GESTURE_GAIN = 3;
   var TOUCH_AXIS_PX = 10;
   var MOBILE_TOUCH_AXIS_PX = 6;
 
@@ -250,10 +249,9 @@
 
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 
-  /* Su telefono il passo tra card è quasi largo quanto lo schermo: il gesto
-     vale più del doppio, così bastano swipe corti per passare da una all'altra. */
+  /* La distanza del gesto non è amplificata: 1x su tutte le viewport. */
   function gestureDelta(dx) {
-    return dx * (mobileSwipe.matches ? MOBILE_GESTURE_GAIN : 1);
+    return dx;
   }
 
   /* ---------- galleria ---------- */
